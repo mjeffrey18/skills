@@ -70,8 +70,12 @@ verification layers it needs - tests and specs, code checks, run with mock
 data, benchmark (performance-sensitive), UI walkthrough (UI changes) - and, for
 L2 and L3, the end-to-end method (screenshot, computer use, browser
 automation, simulation or live check), or the test that stands in and why no
-method applies. CP2 approves it.}
+method applies. Also name the seams the tests use - the public interfaces
+where behaviour is visible - with what each catches and misses, and the
+system boundaries the tests may mock. CP2 approves it.}
 
+- Seams: {public interface} - catches {what}, misses {what}; mocks: {system
+  boundaries only, or none}.
 - AC-01: test {test name}; layers: {tests and specs, run with mock data}; end
   to end: {method and environment}.
 

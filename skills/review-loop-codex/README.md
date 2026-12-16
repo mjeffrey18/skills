@@ -1,6 +1,6 @@
 # review-loop-codex
 
-Version 1
+Version 2
 
 Have Codex review your current change in a fix-and-re-review loop of up to three rounds, with you in the loop. You invoke it as `review-loop-codex [sol|astra] [target]`.
 

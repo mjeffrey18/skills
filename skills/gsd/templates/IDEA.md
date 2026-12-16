@@ -57,8 +57,10 @@ and L3; their approach lives in PLAN.md.}
 
 {L1 only. Remove for L2 and L3. This is L1's verification plan: name the
 verification layers each criterion needs - tests and specs, code checks,
-run with mock data, benchmark, UI walkthrough.}
+run with mock data, benchmark, UI walkthrough - and the seams the tests use.}
 
+- Seams: {public interface} - catches {what}, misses {what}; mocks: {system
+  boundaries only, or none}.
 - AC-01: {The automated test that exercises it}; layers: {tests and specs}.
 
 ## TODO

@@ -1,6 +1,6 @@
 interface:
   display_name: "Review council"
-  short_description: "Two or three reviewers on different CLIs review the change in parallel; findings are verified and merged"
+  short_description: "Two to four reviewers on different CLIs review the change in parallel; findings are verified and merged"
   default_prompt: "Use $review-council moderate to review this change."
 
 policy:

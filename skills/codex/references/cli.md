@@ -24,8 +24,8 @@ any particular calling harness.
    [commands](commands.md) for examples, output handling, resume,
    and fork. When Codex is the reviewer in a scoped or multi-round review
    (`review-loop-engine`), follow [review rounds](review-rounds.md).
-4. Run on Sol or Astra only: pass `-m gpt-6.1-sol` (the default) or
-   `-m gpt-6-astra` on every call - never inherit the configured model or use
+4. Run on Astra or Sol only: pass `-m gpt-6.3-astra` (the default) or
+   `-m gpt-6.2-sol` on every call - never inherit the configured model or use
    a lower-tier one. Read [models and modes](models-and-modes.md)
    when choosing between them, or setting effort, service tier, profile, or
    permissions.

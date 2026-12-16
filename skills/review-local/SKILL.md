@@ -1,6 +1,6 @@
 ---
 name: review-local
-description: User-invoked quick review - one adversarial pass by a fresh reviewer subagent in the current harness, then independent verification of each finding and fixes for the confirmed ones, with no second CLI and no re-review loop. Invoke as `review-local [target] [lenses=a,b] [fix=off]`, e.g. `review-local uncommitted` or `review-local last 2 commits lenses=rails,spec fix=off`. For a cross-agent review with re-review, use review-loop-codex, review-loop-claude or review-loop-pi.
+description: User-invoked quick review - one adversarial pass by a fresh reviewer subagent in the current harness, then independent verification of each finding and fixes for the confirmed ones, with no second CLI and no re-review loop. Invoke as `review-local [target] [lenses=a,b] [fix=off]`, e.g. `review-local uncommitted` or `review-local last 2 commits lenses=rails,spec fix=off`. For a cross-agent review with re-review, use review-loop-codex, review-loop-claude, review-loop-antigravity or review-loop-pi.
 disable-model-invocation: true
 ---
 
@@ -75,7 +75,8 @@ The same floor as the loops applies. The reviewer subagent runs on:
 | Harness | Allowed |
 | --- | --- |
 | Claude Code | Opus or Fable - pass the model when spawning |
-| Codex | GPT-6.1 Sol or GPT-6 Astra |
+| Codex | GPT-6.2 Sol or GPT-6.3 Astra |
+| Antigravity | Gemini 4 Neon (`gemini-4-neon`) |
 | pi | `gateway/orchestrator`, `brain`, `think` or `code` |
 | omp, OpenCode | the same four gateway routes as pi |
 

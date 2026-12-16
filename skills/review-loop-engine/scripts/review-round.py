@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one read-only review round with Claude Code, Codex or pi.
+"""Run one read-only review round with Claude Code, Codex, Antigravity, OpenCode or pi.
 
 The implementer writes the round prompt to <packet>/prompt-<n>.md; this script
 runs the reviewer with the hardened flags, validates the result and prints one
@@ -9,6 +9,10 @@ normalised JSON object. It never edits the repository.
         --repo /path/to/repo --packet /path/to/packet --round 1
     python3 review-round.py --reviewer codex --model astra \
         --repo /path/to/repo --packet /path/to/packet --round 2 --resume <id>
+    python3 review-round.py --reviewer antigravity --model neon \
+        --repo /path/to/repo --packet /path/to/packet --round 1
+    python3 review-round.py --reviewer opencode --model brain \
+        --repo /path/to/repo --packet /path/to/packet --round 1
     python3 review-round.py --reviewer pi --model orchestrator \
         --repo /path/to/repo --packet /path/to/packet --round 1
     python3 review-round.py ... --read-dir /path/to/sibling/checkout
@@ -34,7 +38,16 @@ SCHEMA = Path(__file__).resolve().parents[2] / "review-critic" / "references" / 
 # Only these models may review. Anything else is refused before a run starts.
 MODELS = {
     "claude": {"opus": "opus", "fable": "fable"},
-    "codex": {"sol": "gpt-6.1-sol", "astra": "gpt-6-astra"},
+    "codex": {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra"},
+    "antigravity": {"neon": "gemini-4-neon"},
+    # OpenCode runs the user's local models through a model gateway; reasoningEffort is
+    # fixed per route in opencode.jsonc.
+    "opencode": {
+        "brain": "gateway/brain",
+        "orchestrator": "gateway/orchestrator",
+        "think": "gateway/think",
+        "code": "gateway/code",
+    },
     # pi runs the user's local models through a model gateway: model:thinking.
     "pi": {
         "brain": "gateway/brain:max",
@@ -43,8 +56,45 @@ MODELS = {
         "code": "gateway/code:medium",
     },
 }
+CLI_BIN = {"claude": "claude", "codex": "codex", "antigravity": "agy", "opencode": "opencode", "pi": "pi"}
+ANTIGRAVITY_DEFAULT_EFFORT = "high"
+ANTIGRAVITY_EFFORTS = ("low", "medium", "high", "xhigh")
+ANTIGRAVITY_NON_ACTING_STEPS = {"user_input", "system_message", "agent_response", "finish", "checkpoint"}
+ANTIGRAVITY_ALLOWED_TOOLS = {"read_file", "view_file", "grep_search", "find_by_name", "list_dir"}
+ANTIGRAVITY_ALLOWED_EVENTS = {"init", "step_update", "result"}
+ANTIGRAVITY_DENY_RULES = [
+    "command(*)",
+    "write_file(*)",
+    "read_url(*)",
+    "execute_url(*)",
+    "download_url(*)",
+    "mcp(*)",
+]
+ANTIGRAVITY_UNSET = [
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_CLOUD_LOCATION",
+    "GOOGLE_GENAI_USE_VERTEXAI",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "VERTEX_PROJECT",
+    "VERTEX_LOCATION",
+]
+ANTIGRAVITY_MAX_PROMPT_BYTES = 100 * 1024  # stay below Linux 128 KiB MAX_ARG_STRLEN
+ANTIGRAVITY_FORBIDDEN_PATH_CHARS = re.compile(r"[()*,?\[\]\r\n\x00]")
 PI_TOOLS = ["read", "grep", "find", "ls"]
 PI_AGENT_DIR = Path.home() / ".pi" / "agent"
+OPENCODE_TOOLS = {"read", "grep", "glob", "list"}
+OPENCODE_CONFIG_DIR = Path.home() / ".config" / "opencode"
+OPENCODE_UNSET = [
+    "OPENCODE_CONFIG",
+    "OPENCODE_CONFIG_CONTENT",
+    "OPENCODE_CONFIG_DIR",
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_BASE_URL",
+]
 # The user's own gateway, as comma-separated base URLs in PI_REVIEW_BASE_URLS;
 # a review must not be routed anywhere else. Unset refuses every pi review.
 PI_ALLOWED_BASE_URLS = {u for u in os.environ.get("PI_REVIEW_BASE_URLS", "").split(",") if u}
@@ -136,10 +186,11 @@ def fail_reply(problem, reply, **base) -> NoReturn:
 
 def cli_version(reviewer, repo):
     """Record the installed reviewer CLI version."""
+    binary = CLI_BIN.get(reviewer, reviewer)
     try:
-        p = subprocess.run([reviewer, "--version"], cwd=repo, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        p = subprocess.run([binary, "--version"], cwd=repo, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
-        fail(f"cannot run `{reviewer} --version`: {e}")
+        fail(f"cannot run `{binary} --version`: {e}")
     m = re.search(r"\d+\.\d+\.\d+", (p.stdout + p.stderr).decode(errors="replace"))
     version = m.group(0) if m else None
     return version
@@ -159,6 +210,8 @@ def run(cmd, env, cwd, stdin_path=None, timeout=1800):
         )
     except subprocess.TimeoutExpired:
         fail(f"reviewer timed out after {timeout}s: {cmd[0]}")
+    except OSError as e:
+        fail(f"cannot run {cmd[0]}: {e}")
     finally:
         if handle:
             handle.close()
@@ -468,7 +521,11 @@ def codex_round(a, prompt, schema_text):
         if e.get("type") in ("turn.failed", "error"):
             errors.append(e)
         item = e.get("item") or {}
-        if item.get("type") and item["type"] not in CODEX_ALLOWED_ITEMS:
+        # Codex reports notices such as oversized instructions as `error` items; they are not tool use.
+        # Real failures still surface as `turn.failed`, a top-level `error` or a non-zero exit.
+        if item.get("type") == "error":
+            STATE["warnings"].append(f"codex: {item.get('message', '')}")
+        elif item.get("type") and item["type"] not in CODEX_ALLOWED_ITEMS:
             stray.add(item["type"])
     # Codex does not report the serving model; this is the pinned request.
     base = {
@@ -487,6 +544,158 @@ def codex_round(a, prompt, schema_text):
         out = json.loads(last.read_text())
     except json.JSONDecodeError:
         fail("codex final message is not JSON", **base)
+    problem = check_shape(out)
+    if problem or out is None:
+        fail_reply(problem or "reply is not JSON", out, **base)
+    return {**base, **out}
+
+
+def antigravity_round(a, prompt, schema_text):
+    sandbox_guard("Antigravity")
+    effort = a.effort or ANTIGRAVITY_DEFAULT_EFFORT
+    if effort not in ANTIGRAVITY_EFFORTS:
+        fail(f"{effort!r} is not supported for Antigravity Neon; use one of {list(ANTIGRAVITY_EFFORTS)}")
+    slug = f"{MODELS['antigravity'][a.model]}-{effort}"
+    env = clean_env(ANTIGRAVITY_UNSET)
+
+    for label, path in [("repo", a.repo), ("packet", a.packet)] + [("read-dir", d) for d in a.read_dir]:
+        if ANTIGRAVITY_FORBIDDEN_PATH_CHARS.search(str(path)):
+            fail(f"Antigravity {label} path contains characters unsafe in permission rules: {path}")
+
+    prompt_text = prompt.read_text()
+    if len(prompt_text.encode("utf-8")) > ANTIGRAVITY_MAX_PROMPT_BYTES:
+        fail(
+            f"Antigravity prompt exceeds {ANTIGRAVITY_MAX_PROMPT_BYTES} bytes "
+            f"(Linux argv limit); shorten {prompt.name}"
+        )
+
+    models_proc = run(["agy", "models"], env, a.repo, timeout=120)
+    models_text = (models_proc.stdout + models_proc.stderr).decode(errors="replace")
+    if models_proc.returncode != 0 or not re.search(rf"(?m)^\s*{re.escape(slug)}\b", models_text):
+        fail(
+            f"Antigravity is not signed in or {slug!r} is unavailable (`agy models`). "
+            "Ask the user to run `agy` and sign in." + sandbox_hint(),
+            models_output=models_text[:500],
+        )
+
+    allow = [f"read_file({a.repo})", f"read_file({a.packet})"] + [f"read_file({d})" for d in a.read_dir]
+    settings = json.dumps(
+        {
+            "toolPermission": "request-review",
+            "enableTerminalSandbox": True,
+            "disableSlashCommands": True,
+            "permissions": {"allow": allow, "deny": ANTIGRAVITY_DENY_RULES},
+        },
+        separators=(",", ":"),
+    )
+    cmd = ["agy", "--model", slug, "--add-dir", str(a.packet)]
+    for d in a.read_dir:
+        cmd += ["--add-dir", str(d)]
+    cmd += [
+        "--disable-slash-commands",
+        "--sandbox",
+        "--settings",
+        settings,
+        "--json-schema",
+        str(SCHEMA),
+        "--output-format",
+        "stream-json",
+    ]
+    if a.resume:
+        cmd += ["--resume", a.resume]
+    cmd += [f"-p={prompt_text}"]
+
+    p = run(cmd, env, a.repo)
+    (a.packet / f"round-{a.round}.jsonl").write_bytes(p.stdout)
+    (a.packet / f"round-{a.round}.err").write_bytes(p.stderr)
+
+    init_model, conv_id, res, stray, denials = None, a.resume, None, set(), []
+    for raw_line in p.stdout.split(b"\n"):
+        line = raw_line.rstrip(b"\r").decode("utf-8", errors="replace")
+        if not line.strip():
+            continue
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            stray.add("unparseable_line")
+            continue
+        if not isinstance(e, dict):
+            stray.add("malformed_event")
+            continue
+        etype = e.get("event")
+        if etype not in ANTIGRAVITY_ALLOWED_EVENTS:
+            stray.add(f"event:{etype}")
+            continue
+        if etype == "init":
+            init_payload = e.get("init")
+            if not isinstance(init_payload, dict):
+                stray.add("malformed_init")
+                continue
+            init_model = init_payload.get("model")
+            conv_id = e.get("conversation_id") or conv_id
+        elif etype == "step_update":
+            su = e.get("step_update")
+            if not isinstance(su, dict):
+                stray.add("malformed_step_update")
+                continue
+            if su.get("subagent_info"):
+                stray.add("subagent")
+            stype = su.get("step_type")
+            if stype in ANTIGRAVITY_NON_ACTING_STEPS:
+                continue
+            if stype == "tool":
+                tool_info = su.get("tool_info")
+                if tool_info is not None and not isinstance(tool_info, dict):
+                    stray.add("malformed_tool_info")
+                    continue
+                tool = su.get("tool_name") or (tool_info or {}).get("name")
+                if not isinstance(tool, str) or not tool:
+                    stray.add("unnamed_tool")
+                elif tool in ANTIGRAVITY_ALLOWED_TOOLS:
+                    continue
+                elif su.get("state") == "ERROR":
+                    denials.append(tool)
+                else:
+                    stray.add(f"{tool}:{su.get('state')}")
+            else:
+                stray.add(f"step_type:{stype}")
+        elif etype == "result":
+            res_payload = e.get("result")
+            if not isinstance(res_payload, dict):
+                stray.add("malformed_result")
+                continue
+            res = res_payload
+            conv_id = res.get("conversation_id") or conv_id
+
+    if isinstance(res, dict):
+        for da in res.get("denied_actions") or []:
+            if isinstance(da, dict) and da.get("action"):
+                denials.append(da["action"])
+            elif isinstance(da, str):
+                denials.append(da)
+
+    base = {
+        "reviewer": "antigravity",
+        "model": a.model,
+        "models_used": [init_model] if init_model else [],
+        "model_pinned": slug,
+        "session_id": conv_id,
+        "denials": sorted(set(denials)),
+    }
+    if stray:
+        fail(f"antigravity reviewer used tools outside a read-only review: {sorted(stray)}", **base)
+    if p.returncode != 0 or not isinstance(res, dict) or res.get("status") != "SUCCESS":
+        status = res.get("status") if isinstance(res, dict) else None
+        err = res.get("error") if isinstance(res, dict) else None
+        fail(
+            f"antigravity run failed: status={status} exit={p.returncode}",
+            error_detail=err,
+            stderr=p.stderr.decode(errors="replace")[-1000:],
+            **base,
+        )
+    if init_model != slug:
+        fail(f"review used model {init_model!r}, expected {slug!r}", **base)
+    out = res.get("structured_output")
     problem = check_shape(out)
     if problem or out is None:
         fail_reply(problem or "reply is not JSON", out, **base)
@@ -644,6 +853,186 @@ def pi_round(a, prompt, schema_text):
         "model": a.model,
         "models_used": used,
         "model_pinned": MODELS["pi"][a.model],
+        "session_id": sid,
+        "denials": [],
+    }
+    if problem or out is None:
+        fail_reply(problem or "reply is not JSON", out, **base)
+    return {**base, **out}
+
+
+def strip_jsonc_comments(text):
+    """Remove // and /* */ comments from JSONC while preserving string literals."""
+    pattern = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
+    return pattern.sub(lambda m: m.group(0) if m.group(0).startswith('"') else "", text)
+
+
+def opencode_check_routing(route):
+    """Verify the OpenCode route resolves to the user's gateway and return a
+    minimal single-model provider config for isolated execution."""
+    provider, model_id = route.split("/", 1)
+    candidates = [OPENCODE_CONFIG_DIR / "opencode.jsonc", OPENCODE_CONFIG_DIR / "opencode.json"]
+    cfg_path = next((p for p in candidates if p.is_file()), candidates[0])
+    try:
+        cfg = json.loads(strip_jsonc_comments(cfg_path.read_text()))
+        conf = cfg["providers"][provider]
+        model_cfg = conf["models"][model_id]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
+        fail(f"cannot read {route} from {cfg_path}: {e!r}")
+    if not isinstance(model_cfg, dict):
+        fail(f"{cfg_path} must define {provider} model {model_id!r} as an object")
+    settings = conf.get("settings") if isinstance(conf, dict) else None
+    base = settings.get("baseURL") if isinstance(settings, dict) else None
+    allowed = {u.rstrip("/") for u in PI_ALLOWED_BASE_URLS}
+    if not isinstance(base, str) or base.rstrip("/") not in allowed:
+        fail(f"opencode route {route} resolves to {base}, not the user's gateway ({sorted(PI_ALLOWED_BASE_URLS)})")
+    minimal_provider = {k: v for k, v in conf.items() if k != "models"}
+    minimal_provider["models"] = {model_id: model_cfg}
+    return provider, minimal_provider
+
+
+def opencode_write_isolated_config(packet, route, provider, provider_cfg):
+    """Write a locked-down OpenCode config with only the chosen model, no MCP
+    servers, no plugins, no global instructions, and read-only tools."""
+    xdg_home = packet / "opencode-xdg"
+    cfg_dir = xdg_home / "opencode"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    isolated = {
+        "model": route,
+        "update": "disable",
+        "share": "disabled",
+        "providers": {provider: provider_cfg},
+        "policies": [
+            {"action": "provider.use", "resource": "*", "effect": "deny"},
+            {"action": "provider.use", "resource": provider, "effect": "allow"},
+        ],
+        "permissions": [
+            {"action": "*", "resource": "*", "effect": "deny"},
+            {"action": "read", "resource": "*", "effect": "allow"},
+            {"action": "grep", "resource": "*", "effect": "allow"},
+            {"action": "glob", "resource": "*", "effect": "allow"},
+            {"action": "list", "resource": "*", "effect": "allow"},
+            {"action": "external_directory", "resource": "*", "effect": "allow"},
+        ],
+        "mcp": {"servers": {}},
+    }
+    cfg_file = cfg_dir / "opencode.json"
+    cfg_file.write_text(json.dumps(isolated, indent=2))
+    cfg_file.chmod(0o600)
+    return xdg_home
+
+
+def opencode_call(a, xdg_home, route, sid, message, tag):
+    cmd = [
+        "opencode",
+        "run",
+        "--format",
+        "json",
+        "--standalone",
+        "--archived",
+        "--model",
+        route,
+    ]
+    if sid:
+        cmd += ["--session", sid]
+    cmd.append(message)
+    env = clean_env(OPENCODE_UNSET, {"XDG_CONFIG_HOME": str(xdg_home)})
+    p = run(cmd, env, a.repo, timeout=PI_TIMEOUT)
+    (a.packet / f"round-{a.round}{tag}.jsonl").write_bytes(p.stdout)
+    (a.packet / f"round-{a.round}{tag}.err").write_bytes(p.stderr)
+    events = []
+    for line in p.stdout.decode(errors="replace").splitlines():
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    finishes = [e for e in events if e.get("type") == "step_finish"]
+    found_sid = next((e.get("sessionID") for e in events if e.get("sessionID")), sid)
+    if p.returncode != 0 or not finishes:
+        fail(
+            f"opencode run failed: exit={p.returncode}",
+            stderr=p.stderr.decode(errors="replace")[-1000:],
+            reviewer="opencode",
+            session_id=found_sid,
+        )
+    return found_sid, events
+
+
+def opencode_round(a, prompt, schema_text):
+    sandbox_guard("opencode")
+    route = MODELS["opencode"][a.model]
+    provider, provider_cfg = opencode_check_routing(route)
+    xdg_home = opencode_write_isolated_config(a.packet, route, provider, provider_cfg)
+
+    message = (
+        "You are a read-only reviewer. Your only tools are read, grep, glob and list. "
+        "There is no shell, edit, write, web or sub-agent tool: never write a tool call as text.\n\n"
+        + prompt.read_text()
+        + "\n\n## Reply format\n\nReply with only a JSON "
+        "object matching this JSON Schema - no other text, no code fence:\n\n"
+        + schema_text
+    )
+    sid, events = opencode_call(a, xdg_home, route, a.resume, message, "")
+
+    def check(events):
+        """Return (parsed reply, problem, repairable)."""
+        tools = {
+            (e.get("part") or {}).get("tool")
+            for e in events
+            if e.get("type") == "tool_use" and isinstance(e.get("part"), dict)
+        }
+        stray = {t for t in tools if t not in OPENCODE_TOOLS}
+        if stray:
+            return None, f"opencode used tools outside the allowlist: {sorted(map(str, stray))}", False
+        finishes = [e for e in events if e.get("type") == "step_finish"]
+        last_reason = (finishes[-1].get("part") or {}).get("reason") if finishes else None
+        if last_reason != "stop":
+            return None, f"opencode stopped with {last_reason!r}", False
+        # Prefer text from the final step so earlier tool-calling narration cannot interfere.
+        step_starts = [i for i, e in enumerate(events) if e.get("type") == "step_start"]
+        tail = events[step_starts[-1] :] if step_starts else events
+        text = "".join(
+            (e.get("part") or {}).get("text", "")
+            for e in tail
+            if e.get("type") == "text" and isinstance(e.get("part"), dict)
+        )
+        if not text:
+            text = "".join(
+                (e.get("part") or {}).get("text", "")
+                for e in events
+                if e.get("type") == "text" and isinstance(e.get("part"), dict)
+            )
+        out = extract_json(text)
+        if a.round == 1 and isinstance(out, dict) and isinstance(out.get("findings"), list):
+            for f in out["findings"]:
+                if isinstance(f, dict):
+                    f.setdefault("status", "new")
+        problem = validate_findings(out) if out is not None else "reply is not JSON"
+        return out, problem, True
+
+    out, problem, repairable = check(events)
+    if problem and repairable and sid:
+        sid, events = opencode_call(
+            a,
+            xdg_home,
+            route,
+            sid,
+            "Your last reply did not match the required format "
+            f"({problem}). Do not call any tool. Reply again with only the "
+            "JSON object for your review - no other text, no code fence. "
+            "Top-level keys: verdict (approve or changes_requested), summary, "
+            "withdrawn (list of finding ids), findings. Every finding has "
+            "exactly these string keys: id, severity (high, medium or low), "
+            "lens, title, location, problem, evidence, fix, status (new, "
+            "still_open or contested).",
+            "-repair",
+        )
+        out, problem, _ = check(events)
+    base = {
+        "reviewer": "opencode",
+        "model": a.model,
+        "models_used": [route],
+        "model_pinned": route,
         "session_id": sid,
         "denials": [],
     }
@@ -898,8 +1287,8 @@ def main():
         fail(f"{a.model!r} is not allowed for {a.reviewer} reviews; " f"use one of {sorted(MODELS[a.reviewer])}")
     if not 1 <= a.round <= 3:
         fail("round must be 1, 2 or 3")
-    if a.reviewer == "pi" and a.effort:
-        fail("pi routes have fixed thinking levels; choose another route instead of --effort")
+    if a.reviewer in ("pi", "opencode") and a.effort:
+        fail(f"{a.reviewer} routes have fixed thinking levels; choose another route instead of --effort")
     if a.round > 1 and not a.resume:
         fail("rounds after the first must --resume the reviewer's session")
     a.repo, a.packet = a.repo.resolve(), a.packet.resolve()
@@ -924,7 +1313,13 @@ def main():
     schema_text = SCHEMA.read_text()
     STATE["packet"], STATE["round"] = a.packet, a.round
     version = cli_version(a.reviewer, a.repo)
-    rounds = {"claude": claude_round, "codex": codex_round, "pi": pi_round}
+    rounds = {
+        "claude": claude_round,
+        "codex": codex_round,
+        "antigravity": antigravity_round,
+        "opencode": opencode_round,
+        "pi": pi_round,
+    }
     result = rounds[a.reviewer](a, prompt, schema_text)
     result = {
         "ok": True,

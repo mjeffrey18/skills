@@ -1,6 +1,6 @@
 ---
 name: review-council
-description: User-invoked review panel - two or three reviewers on different CLIs (Claude Code, Codex, pi) review the same change in parallel for one round, each finding is verified, and the results are merged into one report. Nothing is fixed unless you pass `fix=on`. Invoke as `review-council [heavy|moderate|light|<models>] [target] [fix=on] [cli=on]`, e.g. `review-council heavy this branch` or `review-council astra opus last 2 commits`. For one reviewer with fix-and-re-review rounds, use review-loop-codex, review-loop-claude or review-loop-pi.
+description: User-invoked review panel - two to four reviewers on different CLIs (Claude Code, Codex, Antigravity, OpenCode) review the same change in parallel for one round, each finding is verified, and the results are merged into one report. Nothing is fixed unless you pass `fix=on`. Invoke as `review-council [heavy|moderate|light|<models>] [target] [fix=on] [cli=on]`, e.g. `review-council heavy this branch` or `review-council astra fable neon last 2 commits`. For one reviewer with fix-and-re-review rounds, use review-loop-codex, review-loop-claude, review-loop-antigravity or review-loop-pi.
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ is a child thread on its own provider and model, so the reviewer is the
 thread the user sees. Elsewhere each member is a read-only CLI round run by
 `review-loop-engine`'s round script, exactly as in a review loop.
 
-A council is one round and review only. Its value is breadth - three models
+A council is one round and review only. Its value is breadth - different models
 miss different things - and verification, not agreement: a finding counts
 because a verifier confirmed it, not because two members raised it.
 
@@ -23,18 +23,19 @@ Read the text after the command name:
 
 - **Mode** - the first word, if it is one of these:
 
-  | Mode       | Claude Code | Codex   | pi             |
-  | ---------- | ----------- | ------- | -------------- |
-  | `heavy`    | `fable`     | `astra` | `brain`        |
-  | `moderate` | `opus`      | `sol`   | `orchestrator` |
-  | `light`    | `opus`      | `sol`   | -              |
+  | Mode       | Claude Code | Codex   | Antigravity | OpenCode |
+  | ---------- | ----------- | ------- | ----------- | -------- |
+  | `heavy`    | `fable`     | `astra` | `neon`      | `brain`  |
+  | `moderate` | `fable`     | `astra` | `neon`      | -        |
+  | `light`    | `fable`     | `astra` | -           | -        |
 
-- **Custom members** - instead of a mode, two or three model words from
+- **Custom members** - instead of a mode, two to four model words from
   `review-loop-engine`'s model list, such as `astra opus` or
-  `fable sol think`. Each word names its own CLI: `opus` and `fable` are
-  Claude Code; `sol` and `astra` are Codex; `orchestrator`, `brain`, `think`
-  and `code` are pi. Two members on one CLI are allowed. Refuse any other
-  model name: say which words are allowed, and stop.
+  `fable sol neon`. Each word names its own CLI: `opus` and `fable` are
+  Claude Code; `sol` and `astra` are Codex; `neon` is Antigravity;
+  `orchestrator`, `brain`, `think` and `code` are OpenCode. Two members on
+  one CLI are allowed. Refuse any other model name: say which words are
+  allowed, and stop.
 - **Target** - the rest of the text, such as `uncommitted`, `last 2 commits`,
   `this branch` or a GSD item. If there is none, scope from the current
   session's work.
@@ -50,11 +51,10 @@ skills, so this skill names no model ID.
 
 1. **Load.** Load the `review-loop-engine` and `review-critic` skills; if
    either is missing, say which and stop. For a member that will run as a
-   CLI round, also load its CLI skill (`claude-code`, `codex` or `pi`) and
-   read its `references/review-rounds.md` once. Your own harness does not
-   install its own CLI skill; the engine's round-script section is enough
-   for that member. For a Claude Code member that will run as a T3 Code
-   child, load `claude-code` for its subscription check.
+   CLI round and has a CLI skill (`claude-code`, `codex` or `antigravity`),
+   also load that skill and read its `references/review-rounds.md` once.
+   OpenCode and your own harness do not install a CLI skill; the engine's
+   round-script section is enough for those members.
 2. **Scope and packet.** Follow the engine's sections 1 and 2 once: the
    manifest, `scope.diff`, `scope.md`, `snapshot/` and `door-map.md` in a
    fresh packet outside the repository.
@@ -77,8 +77,8 @@ skills, so this skill names no model ID.
 5. **Start every member at once.** Give each member its own folder with a
    copy of the packet. Record the [repository state](#repository-state). Then start
    every [member](#members) in one turn, so they run side by side. Say once
-   that the members have started and how long the slowest may take (pi on
-   `brain` or `think` can take 60 minutes).
+   that the members have started and how long the slowest may take (OpenCode
+   on `brain` or `think` can take 60 minutes).
 6. **Leave the scope alone while they read.** Members read the working tree.
    Until the last one finishes, do not edit, stage, commit or switch
    branches. If the user gives you other work meanwhile, do it only when it
@@ -124,11 +124,12 @@ The child is the reviewer. Call `orchestrator_capabilities` once, then start
 each member with `delegate_task`, `mode: "async"`, shared isolation, a title
 that names the member, such as `Council: Codex Astra`, and:
 
-| Member's CLI | `target.providerInstanceId` | `target.model`                             | Also set                                                  |
-| ------------ | --------------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| Claude Code  | `claudeAgent`               | the ID listed for Opus or Fable            | `options: {"effort": "medium"}`                           |
-| Codex        | `codex`                     | the ID listed for Sol or Astra             | `options: {"reasoningEffort": "medium"}`                  |
-| pi           | `pi`                        | the ID listed for the route word           | `options: {"thinking": ...}` - the level listed for that route |
+| Member's CLI | `target.providerInstanceId` | `target.model`                             | Also set                                                     |
+| ------------ | --------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| Claude Code  | `claudeAgent`               | the ID listed for Opus or Fable            | `options: {"effort": "medium"}`                              |
+| Codex        | `codex`                     | the ID listed for Sol or Astra             | `options: {"reasoningEffort": "medium"}`                     |
+| Antigravity  | `antigravity`               | the ID listed for Neon (e.g. `gemini-4-neon`) | `options: {"thought_level": "high"}`                         |
+| OpenCode     | `opencode`                  | the ID listed for the route word           | none - `reasoningEffort` is fixed per route in `opencode.jsonc` |
 
 Always set the options: a child does not inherit them from a parent on
 another provider, and the catalogue default can be lower. Use the official
@@ -139,13 +140,11 @@ Leave `interactionMode` unset. Plan mode asks the child to end its turn with
 a plan or a question, which a reviewer that must reply with JSON cannot do.
 
 **Claude subscription check.** Before starting a Claude Code member as a
-child, run the check in the `claude-code` skill's
-`references/t3code.md` (Subscription). If it fails, run that member as a CLI
-round and pass its `problems` on to the user. If you are Claude Code
-yourself, that skill is not installed and the check cannot run, so run your
-Claude Code members as CLI rounds: the round script clears API-key routes
-and pins the helper models before the reviewer starts. Your own session's
-settings do not prove what a new child starts with.
+T3 Code child, run `python3 <this skill>/scripts/claude-t3-preflight.py`.
+Every harness installs this skill, so Claude Code, Codex, Antigravity and
+OpenCode hosts all run the same check and can run Claude Code members as
+T3 Code children when it exits 0. If it fails, run that member as a CLI
+round instead and pass its `problems` on to the user.
 
 Write the task to `task.md` in the member's folder: this wrapper, then the
 whole of `prompt-1.md`, unchanged. Give `delegate_task` a one-line task that
@@ -268,6 +267,6 @@ REVIEW.md.
   no scores: a later round belongs to a review loop.
 - The member on your own harness's provider shares a vendor with the author.
   It is a fresh session, so it still counts as one voice, but it is the
-  least independent of the three.
+  least independent member.
 - More members do not make a finding more correct. Report agreement as
   information, and let verification decide.

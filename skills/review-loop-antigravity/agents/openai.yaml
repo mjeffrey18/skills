@@ -1,0 +1,7 @@
+interface:
+  display_name: "Antigravity review loop"
+  short_description: "Have Antigravity (Gemini 4 Neon) review the change in a fix-and-re-review loop"
+  default_prompt: "Use $review-loop-antigravity to have Antigravity Neon review this change."
+
+policy:
+  allow_implicit_invocation: false

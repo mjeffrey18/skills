@@ -1,6 +1,6 @@
 # gsd
 
-Version 2
+Version 3
 
 GSD manages a piece of work as a set of Markdown documents in your repository, under `.agents/gsd/<date>-<slug>/`. It covers the full life of an item: the idea, decisions, facts, plan, spec, TODOs, reviews and the final summary. Three human checkpoints control the work: Kickoff, Pre-implementation and Review. A complexity tier from L1 to L3 decides how much planning, review and verification an item needs.
 
@@ -38,4 +38,4 @@ See [Install](../../README.md#install) in the repository README. Install the rel
 
 ## Credits
 
-Original work. GSD calls the grilling and code-simplification skills credited above, but it does not include them.
+Original work. GSD calls the grilling and code-simplification skills credited above, but it does not include them. The implementer's testing rules and the verification plan's seams are adapted from the `tdd` skill in [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). That licence is in [LICENSE-mattpocock](LICENSE-mattpocock).

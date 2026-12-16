@@ -55,8 +55,9 @@ Each activity lists its candidate, then compatibility and the fallback.
   Fall back to a direct read of the diff for dead code, duplication and
   needless abstraction.
 - Pre-implementation review or counter-review: review-loop-engine through the
-  other CLI's entry (review-loop-codex, review-loop-claude) or pi
-  (review-loop-pi). review-critic writes the brief: the `plan` lens for plans,
+  other CLI's entry (review-loop-codex, review-loop-claude,
+  review-loop-antigravity) or pi (review-loop-pi). review-critic writes the
+  brief: the `plan` lens for plans,
   `spec` or `general` plus up to two lenses matching the change's languages
   and risks (for example `ruby`, `frontend`, `security`, `agent-config`) for
   implementations. A default step for a tiered item (pre-implementation
