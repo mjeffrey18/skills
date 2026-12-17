@@ -12,12 +12,12 @@ Start a `review-loop-engine` with **Codex as the reviewer**.
 
 Read the text after the command name:
 
-- **Model** - the first word, if it is one of these; otherwise Sol:
+- **Model** - the first word, if it is one of these; otherwise Astra:
 
-  | Word    | Model          |
-  | ------- | -------------- |
-  | `sol`   | `gpt-6.1-sol`  |
-  | `astra` | `gpt-6-astra`  |
+  | Word    | Model           |
+  | ------- | --------------- |
+  | `astra` | `gpt-6.3-astra` |
+  | `sol`   | `gpt-6.2-sol`   |
 
   Any other model name (`luna`, `terra`, `gpt-5.5`, ...) is refused: say that
   reviews run on Sol or Astra only, and stop.

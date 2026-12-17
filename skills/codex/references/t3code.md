@@ -15,7 +15,7 @@ only what is specific to Codex.
 | Field                       | Value                                                                                      |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | `target.providerInstanceId` | `codex` (the official provider), not a model gateway or other Codex instance, unless the user names it |
-| `target.model`              | Sol by default, or Astra - use the ID that `orchestrator_capabilities` lists               |
+| `target.model`              | Astra by default, or Sol - use the ID that `orchestrator_capabilities` lists               |
 | `target.options`            | `{"reasoningEffort": "medium"}` unless the user sets one - see below                       |
 | `isolation`                 | `worktree` for risky or parallel changes; `shared` (the default) otherwise                 |
 | `mode`                      | `wait` only when this turn needs the result; `async` otherwise                             |
@@ -28,7 +28,7 @@ Read the result from `summary`. Then inspect the changed files and run the
 checks. For `isolation: worktree`, the changes are in the child's worktree,
 not your checkout - inspect them there and say where they are.
 
-Always set `reasoningEffort`. The T3 catalogue default for `gpt-6.1-sol` is
+Always set `reasoningEffort`. The T3 catalogue default for `gpt-6.3-astra` and `gpt-6.2-sol` is
 `low`, and options inherited from a non-Codex parent do not apply.
 
 Leave `runtimeMode` unset unless the user asks for a supervised child. The

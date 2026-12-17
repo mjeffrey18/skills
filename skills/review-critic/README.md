@@ -1,6 +1,6 @@
 # review-critic
 
-Version 2
+Version 3
 
 Build an adversarial review brief. The skill picks up to three lenses that fit the change, such as security, tests, performance, Rails or database, and adds the adversarial stance and a findings contract. A fresh sub-agent then writes the reviewer's prompt, so the author's framing never reaches the reviewer.
 
@@ -19,4 +19,4 @@ See [Install](../../README.md#install) in the repository README. Install the rel
 
 ## Credits
 
-Original work. The spec and maintainability lenses are adapted from the `code-review` skill in [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). That licence is in [LICENSE-mattpocock](LICENSE-mattpocock).
+Original work. The spec and maintainability lenses are adapted from the `code-review` skill, and the tests lens's seam, side-channel and boundary-mock checks from the `tdd` skill, in [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). That licence is in [LICENSE-mattpocock](LICENSE-mattpocock).

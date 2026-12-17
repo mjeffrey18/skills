@@ -1,6 +1,6 @@
 # review-local
 
-Version 1
+Version 2
 
 A quick review in your current harness. A fresh reviewer sub-agent makes one adversarial pass. Each finding is then checked on its own, and the confirmed ones are fixed. There is no second CLI and no re-review loop. You invoke it as `review-local [target] [lenses=a,b] [fix=off]`.
 

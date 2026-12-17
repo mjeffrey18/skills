@@ -9,7 +9,7 @@ Use an explicit working root and a literal prompt. The single-quoted heredoc
 delimiter prevents shell expansion of dollar signs and backticks in the prompt.
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox read-only \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox read-only \
   -c 'approval_policy="never"' - <<'PROMPT'
 Inspect the request validation flow. Explain the cause of the reported bug
 and propose a minimal fix, citing relevant files. Do not edit files or invoke
@@ -28,14 +28,14 @@ context. Keep instructions distinct from logs or other untrusted input.
 ## Authorised implementation and output capture
 
 Use a fresh output directory for each run so a failed run cannot leave you
-reading an earlier result. Every example pins `-m gpt-6.1-sol`; swap in
-`gpt-6-astra` when that is the chosen model. Effort is inherited unless set.
+reading an earlier result. Every example pins `-m gpt-6.3-astra`; swap in
+`gpt-6.2-sol` when that is the chosen model. Effort is inherited unless set.
 The other examples leave out the leaf flags from [the CLI path](cli.md) for brevity; add
 them to every real run, as here.
 
 ```sh
 codex_run_dir=$(mktemp -d)
-if env -u CODEX_API_KEY codex exec -C /path/to/repo -m gpt-6.1-sol \
+if env -u CODEX_API_KEY codex exec -C /path/to/repo -m gpt-6.3-astra \
   --sandbox workspace-write -c 'approval_policy="never"' \
   --disable apps --disable plugins --disable multi_agent -c 'agents.enabled=false' \
   --disable browser_use --disable browser_use_external --disable in_app_browser \
@@ -90,7 +90,7 @@ events. They can be used together. Save this schema to an absolute path such as
 ```
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox read-only \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox read-only \
   -c 'approval_policy="never"' --json \
   --output-schema /path/to/result-schema.json \
   --output-last-message /path/to/fresh-result.json \
@@ -107,11 +107,11 @@ Choose exactly one target: uncommitted changes, a base branch, or a commit.
 Use the exec form when JSONL or final-message capture is useful.
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol -c 'review_model="gpt-6.1-sol"' \
+codex exec -C /path/to/repo -m gpt-6.3-astra -c 'review_model="gpt-6.3-astra"' \
   --sandbox read-only -c 'approval_policy="never"' --json review --uncommitted
-codex exec -C /path/to/repo -m gpt-6.1-sol -c 'review_model="gpt-6.1-sol"' \
+codex exec -C /path/to/repo -m gpt-6.3-astra -c 'review_model="gpt-6.3-astra"' \
   --sandbox read-only -c 'approval_policy="never"' review --base main
-codex exec -C /path/to/repo -m gpt-6.1-sol -c 'review_model="gpt-6.1-sol"' \
+codex exec -C /path/to/repo -m gpt-6.3-astra -c 'review_model="gpt-6.3-astra"' \
   --sandbox read-only -c 'approval_policy="never"' review --commit COMMIT_SHA
 ```
 
@@ -131,10 +131,10 @@ Capture `thread_id` from the `thread.started` JSONL event. Prefer that exact ID
 over `--last` when multiple workers may be running.
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox read-only \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox read-only \
   -c 'approval_policy="never"' --json resume SESSION_ID \
   'Recheck the proposed fix against the edge cases. Do not make changes.'
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox read-only \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox read-only \
   -c 'approval_policy="never"' --json fork SESSION_ID \
   'Explore an alternative design without changing files or external services.'
 ```
@@ -152,10 +152,10 @@ checkout and its diff; do not assume the caller's uncommitted files are copied
 into it. A worktree separates files, not external side effects.
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox workspace-write \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox workspace-write \
   -c 'approval_policy="never"' --worktree \
   'Implement the agreed fix and run its tests. Do not commit, push, or deploy.'
-codex exec -C /path/to/repo -m gpt-6.1-sol --sandbox read-only \
+codex exec -C /path/to/repo -m gpt-6.3-astra --sandbox read-only \
   -c 'approval_policy="never"' --ephemeral \
   'Explain the module boundaries without changing files or external services.'
 ```
@@ -168,7 +168,7 @@ check and does not change sandbox permissions.
 ## Interactive use
 
 ```sh
-codex -C /path/to/repo -m gpt-6.1-sol --sandbox read-only --ask-for-approval on-request
+codex -C /path/to/repo -m gpt-6.3-astra --sandbox read-only --ask-for-approval on-request
 codex resume SESSION_ID
 codex fork SESSION_ID
 ```

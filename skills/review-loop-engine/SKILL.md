@@ -1,15 +1,17 @@
 ---
 name: review-loop-engine
-description: Run a human-in-the-loop cross-agent review loop - scope the change, confirm the scope with the user, have Claude Code, Codex or pi review it read-only, fix or rebut each finding, and re-review for up to 3 rounds, then report. Use when review-loop-codex, review-loop-claude or review-loop-pi is invoked, or when a GSD item runs or accepts a cross-agent review of a plan or implementation. Not for a single-agent review with no second CLI.
+description: Run a human-in-the-loop cross-agent review loop - scope the change, confirm the scope with the user, have Claude Code, Codex, Antigravity or pi review it read-only, fix or rebut each finding, and re-review for up to 3 rounds, then report. Use when review-loop-codex, review-loop-claude, review-loop-antigravity or review-loop-pi is invoked, or when a GSD item runs or accepts a cross-agent review of a plan or implementation. Not for a single-agent review with no second CLI.
 user-invocable: false
 ---
 
 # Cross-review loop
 
-The current agent (Claude Code, Codex, pi, omp, OpenCode) is the **implementer**:
+The current agent (Claude Code, Codex, Antigravity, pi, omp, OpenCode) is the **implementer**:
 it scopes the change, builds the review packet, fixes findings and reports. The
 other CLI is the **reviewer**: a read-only leaf that never edits, runs nothing
-that changes state, and cannot call another agent. The implementer runs the
+that changes state, and cannot call another agent (for Antigravity, subagents
+and non-permissioned tools are detected fail-closed after the run rather than
+pre-blocked - see `antigravity/references/review-rounds.md`). The implementer runs the
 loop; the user approves the scope once and is pulled back in only for the
 decisions listed under Escalate.
 
@@ -17,21 +19,22 @@ decisions listed under Escalate.
 
 | Input    | Values                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------- |
-| Reviewer | `claude`, `codex` or `pi`                                                                       |
-| Model    | Claude: `opus` (default) or `fable`. Codex: `sol` (default) or `astra`. pi: `orchestrator` (default), `brain`, `think` or `code`. Nothing else |
+| Reviewer | `claude`, `codex`, `antigravity`, `opencode` or `pi`                                                                                                       |
+| Model    | Claude: `opus` (default) or `fable`. Codex: `astra` (default) or `sol`. Antigravity: `neon`. OpenCode and pi: `orchestrator` (default), `brain`, `think` or `code`. Nothing else |
 | Target   | Free text from the user ("uncommitted", "last 2 commits", "this branch", a GSD item) - or none  |
 | Rounds   | At most 3. The user may ask for fewer, never more in one loop                                   |
 | Kind     | `code` (default) or `plan` (a GSD PLAN/SPEC review)                                             |
 
 The entry commands are not installed in their own harness - Claude Code has no
-`review-loop-claude` and Codex no `review-loop-codex` - because a same-product
-review adds little. pi is the exception: `review-loop-pi` in pi is useful when
-the reviewing model differs from the one doing the work; if it is the same
-model, say so and suggest another. A review loop always uses the CLI, even inside
-T3 Code; only `review-council`, which runs one round, may use T3 Code
-children instead. The reviewer skill's `references/cli.md` explains its terms, and its
+`review-loop-claude`, Codex no `review-loop-codex` and Antigravity no
+`review-loop-antigravity` - because a same-product review adds little. pi is
+the exception: `review-loop-pi` in pi is useful when the reviewing model
+differs from the one doing the work; if it is the same model, say so and
+suggest another. A review loop always uses the CLI, even inside T3 Code; only
+`review-council`, which runs one round, may use T3 Code children instead. The
+reviewer skill's `references/cli.md` explains its terms, and its
 `references/review-rounds.md` the review isolation; read them once: the
-`claude-code`, `codex` or `pi` skill.
+`claude-code`, `codex`, `antigravity` or `pi` skill.
 
 ## The round script
 
@@ -77,16 +80,17 @@ output and stderr beside it, and exits non-zero when `ok` is false. Options:
   repository and the packet - a sibling checkout, for example. Pass the
   directory rather than copying files into the packet;
 - `--effort <level>` only if the user asks for one. Claude and Codex review at
-  `medium` otherwise; pi routes carry their own thinking level, so pi refuses
-  the flag.
+  `medium` otherwise, and Antigravity reviews at `high` (`low`, `medium`,
+  `high`, or `xhigh`); OpenCode and pi routes carry their own thinking level,
+  so both refuse the flag.
 
 **Wait quietly.** A round takes from under a minute to 30 minutes (up to 60
-for pi on `brain` or `think`). Start it as one long-running job and wait for it
+for OpenCode or pi on `brain` or `think`). Start it as one long-running job and wait for it
 to exit: in Claude Code, a background Bash command and its completion
 notice; in Codex, one command polled with the longest wait the tool allows.
 Say once that the round has started. Do not post progress updates, re-read
 the script or check processes while it runs - wait for the result. The result has `ok`, `error`,
-`session_id`, `models_used` (models Claude or pi reported serving; Codex reports none),
+`session_id`, `models_used` (models Claude, Antigravity or pi reported serving; Codex reports none),
 `model_pinned` (the model requested), `verdict`, `summary`, `withdrawn` (ids of
 rejected or narrowed findings the reviewer now accepts) and `findings` (each with
 `id`, `severity`, `title`, `location`, `problem`, `fix`, `status`). It also

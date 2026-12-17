@@ -1,15 +1,19 @@
 {
-  "version": 2,
-  "source": "agents@4a0f9070",
-  "root_sha256": "315929fda755c3234e503606aa5a498c1b2bd816f5ea481cae71a0c8fe30f62f",
+  "version": 3,
+  "source": "agents@8b3e3971",
+  "root_sha256": "ed1831d0deb491d76559539b3cac141d4e8c486019da773108997b33318216cc",
   "skills": {
+    "antigravity": {
+      "version": 1,
+      "sha256": "0969689a7b6cc2c681c06ca9a3d063a31c6e79c41076805b935d651117ca1ad7"
+    },
     "claude-code": {
       "version": 2,
       "sha256": "9c870d5f11b07ce255456b61685470ab4052aecdcb4b646784642af29dd36f9a"
     },
     "codex": {
-      "version": 2,
-      "sha256": "a1f0d3f42ef4d6e64182ee7c91a6f980707797e675a198634ac13232e403ef90"
+      "version": 3,
+      "sha256": "d6292a0981d33772348aace8c5f8f3cd623dbb9507d9a39442241698b1c6b3f9"
     },
     "full-send": {
       "version": 2,
@@ -28,8 +32,8 @@
       "sha256": "bbb0239910c31efddf0fb06b49a3bb74860bb1bb5e217eea6c897227ccf4129d"
     },
     "gsd": {
-      "version": 2,
-      "sha256": "aa7ff5dfbdbc5499c459e92f74c6a72be35cce1700706fd095410ed6a8873701"
+      "version": 3,
+      "sha256": "21424456fd4c74bceedf512b83300ef22aed0025bdc1aa12de91c12d58e77283"
     },
     "handoff": {
       "version": 2,
@@ -56,28 +60,32 @@
       "sha256": "71792fe4ddbc141fd3840d4c7c4d41fc85fcf831d78e3fb6b800b00d7259545c"
     },
     "review-council": {
-      "version": 1,
-      "sha256": "e28c4d50e302bab241e5c435f85713317634826f1c1538b70636eed72c6db1bc"
+      "version": 2,
+      "sha256": "c1af53672bd3e774c05b2c8128b9e197b48a175e734723f9c03a0b0bd4f059f6"
     },
     "review-critic": {
-      "version": 2,
-      "sha256": "d0aec0a198876f609deffdecc24f133187a5db0eef6d9b0f6171f02f2648e0ad"
+      "version": 3,
+      "sha256": "3cb5855301a513f1b9e94645766e2dc867e5d6c919002cad7f07086293e9b66c"
     },
     "review-local": {
+      "version": 2,
+      "sha256": "4c6bd8acc6f582bfaab3fdc12a47c91211bb9af2a0341c0d0d1a4168d2800d74"
+    },
+    "review-loop-antigravity": {
       "version": 1,
-      "sha256": "77d2d8a7e8565f2206395c248666ec00e01efe81333c6f1638ee721062af32a1"
+      "sha256": "12c178a83a16f1b12616caef7d3591c9d269887549cb7142ffb1ab43a04d3839"
     },
     "review-loop-claude": {
       "version": 1,
       "sha256": "8e6c47742e3ad6a2450ff358792d023b3cbc1c320278a322d09eb11d8581e8b8"
     },
     "review-loop-codex": {
-      "version": 1,
-      "sha256": "fdf8744e9a818c83a9b02479af3a5e93c1f57a1dfcc14bb3146445183cb0e5c8"
+      "version": 2,
+      "sha256": "5fc63a7c2a4fc40e009d7851bfea8c0009acd636283af32dc44d1b68e8c249a3"
     },
     "review-loop-engine": {
-      "version": 2,
-      "sha256": "862d8c7766c1a089bcd110cf0a84b676c54da5bea5842fd5478124c8fb1379dc"
+      "version": 3,
+      "sha256": "cfe967dbc8b3d753496bea25084590e81472619c243d646ae66493129e090498"
     },
     "review-loop-pi": {
       "version": 1,

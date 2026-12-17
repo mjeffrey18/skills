@@ -531,6 +531,12 @@ walkthrough with screenshots when it touches UI (Verification layers). For
 a tiered item, verification also runs the layers the diff implies when the
 plan omits them.
 
+The verification plan also names the seams: the public interfaces the tests
+use, each with a note on what it catches and what it misses, and the system
+boundaries (external services, time, randomness) the tests may mock. Seams
+put the testing effort on the critical paths, and approving them with the
+plan means the implementer needs no separate question about them.
+
 ### Pre-implementation review
 
 For a tiered item, the pre-implementation review is a default step, not an
@@ -539,7 +545,7 @@ plan-reviewer stage agent (`gsd agents plan plan-reviewer --body`) with the
 reviewer and model chosen at Kickoff (Cross-agent review below); do not ask
 whether the user wants one. A summary that names the review as the next
 step names the reviewer and model too, for example "Next: run the plan
-review with Codex (Sol)". The scope is GSD-supplied from Kickoff, so
+review with Codex (Astra)". The scope is GSD-supplied from Kickoff, so
 review-loop-engine starts without its scope question. The review covers
 IDEA.md, PLAN.md, SPEC.md, TODO.md, FACTS.md and DECISIONS.md as they
 exist, and checks them against each other as well as on their own. Fold the
@@ -1069,7 +1075,7 @@ waived; for an untiered item it is an offer, never a gate:
 
 1. Choose the reviewer. Pair by the session's model family, not the harness
    product: on a non-OpenAI model (including Claude, GLM or a local model
-   inside any harness), the default is Codex with Sol; on an OpenAI model,
+   inside any harness), the default is Codex with Astra; on an OpenAI model,
    Claude Code with Opus. A pi review on local models remains another
    option. For a tiered item, the reviewer and model are a Kickoff question
    with this default; if the model family is unknown, make that question

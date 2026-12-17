@@ -1,6 +1,6 @@
 # codex
 
-Version 2
+Version 3
 
 Delegate analysis, implementation or review to the Codex CLI from another agent harness. The skill covers model and reasoning choice, sandbox and approval modes, structured output and resumed sessions.
 

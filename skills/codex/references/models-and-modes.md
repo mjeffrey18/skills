@@ -30,10 +30,10 @@ lower-tier model (Luna, Terra, older generations) even for small tasks.
 
 | Model | `-m`          | Use                                                       |
 | ----- | ------------- | --------------------------------------------------------- |
-| Sol   | `gpt-6.1-sol` | Default for analysis, implementation and review           |
-| Astra | `gpt-6-astra` | When the user asks for it, or for a large or risky change |
+| Astra | `gpt-6.3-astra` | Default for analysis, implementation and review                  |
+| Sol   | `gpt-6.2-sol`   | Fast opt-in when requested, or when a 500k context window helps  |
 
-The Sol model ID is confirmed in the [official model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol).
+The Sol model ID is confirmed in the [official model documentation](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
 Account access has not been tested for this update. Check the live catalogue
 before running. If the chosen slug is unavailable, stop and report it rather
 than substituting another model.
@@ -41,15 +41,15 @@ than substituting another model.
 ## Set model and reasoning separately
 
 ```sh
-codex exec -C /path/to/repo -m gpt-6.1-sol \
+codex exec -C /path/to/repo -m gpt-6.3-astra \
   -c 'model_reasoning_effort="high"' --sandbox read-only \
   -c 'approval_policy="never"' \
   'Analyse the concurrency bug without changing files or external services.'
 ```
 
 `-m` selects the model. `-c model_reasoning_effort=...` selects effort; there is
-no separate `--reasoning` flag. Sol 6.1 supports `low`, `medium`, `high`, `xhigh` and `max` in the
-[official model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol).
+no separate `--reasoning` flag. Sol 6.2 supports `low`, `medium`, `high`, `xhigh` and `max` in the
+[official model documentation](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
 Check `supported_reasoning_levels` in the CLI catalogue for the chosen model
 rather than assuming the same range for Sol and Astra. Review rounds run at `medium`
 unless the user asks for another level. Otherwise, inherit the

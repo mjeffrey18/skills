@@ -37,9 +37,10 @@ review round. That skill names what it gives up and how it checks the result.
 
 ## Rules for both paths
 
-- Run on Sol or Astra only: `gpt-6.1-sol` (the default) or `gpt-6-astra`.
-  Never inherit the configured model or use a lower tier. If neither is
-  available, stop and report it - do not fall back.
+- Run on Astra or Sol only: `gpt-6.3-astra` (the default) or `gpt-6.2-sol`.
+  When asked for Astra, explicitly select `gpt-6.3-astra` with medium reasoning.
+  If the requested model is unavailable, stop and report it. Never inherit
+  the configured model or substitute another model.
 - The child does not see your conversation. Pass the working directory,
   outcome, permitted changes, acceptance checks and relevant paths in the
   task.

@@ -16,7 +16,7 @@ prompt on stdin and the caller's packet of diffs.
 ```sh
 packet=/path/to/packet       # outside the repo; holds scope.diff and prompt-1.md
 schema=/path/to/review-critic/references/findings.schema.json
-model=gpt-6.1-sol            # or gpt-6-astra - nothing lower
+model=gpt-6.3-astra          # or gpt-6.2-sol - nothing lower
 
 env -u CODEX_API_KEY -u OPENAI_API_KEY -u OPENAI_BASE_URL \
   codex exec -C /path/to/repo --ignore-user-config \
